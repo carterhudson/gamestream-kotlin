@@ -72,15 +72,6 @@ Built on the protocol work of the [Moonlight](https://moonlight-stream.org) and
 Anthropic's Claude was used for various tasks on this project, including writing and reviewing code, tests and
 documentation. All changes were directed and reviewed by the author.
 
-## Releasing
-
-Set `mavenCentralUsername` and `mavenCentralPassword` (a Central Portal token) in `~/.gradle/gradle.properties`, bump
-`VERSION_NAME` in `gradle.properties`, then sign with the local gpg agent and release:
-
-```bash
-./gradlew publishAndReleaseToMavenCentral -Psigning.gnupg.keyName=<key id> -Psigning.gnupg.executable=gpg
-```
-
 ## Licence
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
