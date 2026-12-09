@@ -7,8 +7,8 @@ Requests go over the host's HTTPS port, presenting the client certificate from p
 certificate pinned then. Only that connection reports the running app; the host's plain HTTP port always says none
 is running.
 
-Pairing is out of scope: pair with Moonlight (or your own client) first, then reuse its certificates. Streaming is
-out of scope too.
+Pairing is not supported yet; it is planned. Until then, pair with Moonlight (or your own client) first, then
+reuse its certificates. Streaming itself is out of scope.
 
 This project is not affiliated with Moonlight, Sunshine or NVIDIA. GameStream is NVIDIA's protocol; Sunshine is an
 open-source host that implements it.
