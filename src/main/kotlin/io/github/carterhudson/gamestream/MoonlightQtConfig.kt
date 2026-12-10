@@ -17,6 +17,8 @@ public data class MoonlightQtConfig(
     public val clientCertificatePem: String,
     public val clientKeyPem: String,
     public val serverCertificatePem: String,
+    /** Apps the viewer hid in Moonlight, by [App.id]. */
+    public val hiddenAppIds: Set<Int> = emptySet(),
 ) {
     /** A client for the paired host. */
     public fun host(): GameStreamHost = GameStreamHost(
@@ -46,9 +48,19 @@ public data class MoonlightQtConfig(
                 clientCertificatePem = general["certificate"]?.qtByteArray() ?: return null,
                 clientKeyPem = general["key"]?.qtByteArray() ?: return null,
                 serverCertificatePem = hosts["1\\srvcert"]?.qtByteArray() ?: return null,
+                hiddenAppIds = hosts.hiddenAppIds(),
             )
         }
     }
+}
+
+/** Moonlight lists the host's apps as `1\apps\<n>\id` and `1\apps\<n>\hidden`, counting from 1. */
+private fun Map<String, String>.hiddenAppIds(): Set<Int> {
+    val count = this["1\\apps\\size"]?.toIntOrNull() ?: return emptySet()
+    return (1..count)
+        .filter { this["1\\apps\\$it\\hidden"] == "true" }
+        .mapNotNull { this["1\\apps\\$it\\id"]?.toIntOrNull() }
+        .toSet()
 }
 
 private fun List<String>.section(header: String): Map<String, String> = dropWhile { it != header }

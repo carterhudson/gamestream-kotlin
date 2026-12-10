@@ -38,7 +38,17 @@ class GameStreamHostTest {
             </root>
         """.trimIndent(),
         "/cancel" to """<root status_code="200"><cancel>1</cancel></root>""",
+        "/applist" to """
+            <?xml version="1.0" encoding="utf-8"?>
+            <root status_code="200">
+              <App><IsHdrSupported>1</IsHdrSupported><AppTitle>Baldur&apos;s Gate 3</AppTitle><ID>863402217</ID></App>
+              <App><IsHdrSupported>0</IsHdrSupported><AppTitle>Desktop</AppTitle><ID>881448767</ID></App>
+            </root>
+        """.trimIndent(),
+        "/appasset" to "PNG bytes",
     )
+    @Volatile
+    private var lastQuery = ""
     private val server = startServer()
 
     @AfterTest
@@ -73,6 +83,29 @@ class GameStreamHostTest {
     }
 
     @Test
+    fun appsAreListedInTheHostsOrder() = runTest {
+        assertEquals(
+            expected = listOf(
+                App(id = 863402217, name = "Baldur's Gate 3", hdrSupported = true),
+                App(id = 881448767, name = "Desktop", hdrSupported = false),
+            ),
+            actual = host().apps(),
+        )
+    }
+
+    @Test
+    fun boxArtIsTheHostsImage() = runTest {
+        assertEquals(expected = "PNG bytes", actual = host().boxArt(863402217).decodeToString())
+        assertEquals(expected = "appid=863402217&AssetType=2&AssetIdx=0", actual = lastQuery.substringAfter('&'))
+    }
+
+    @Test
+    fun missingBoxArtThrows() = runTest {
+        responses.remove("/appasset")
+        assertFailsWith<IOException> { host().boxArt(1) }
+    }
+
+    @Test
     fun anErrorStatusThrows() = runTest {
         responses["/serverinfo"] = """<root status_code="401" status_message="The client is not authorized"/>"""
         val error = assertFailsWith<GameStreamException> { host().serverInfo() }
@@ -100,12 +133,18 @@ class GameStreamHostTest {
             1\localaddress=127.0.0.1
             1\localport=${server.address.port + 5}
             1\srvcert=${qt(resource("server.pem"))}
+            1\apps\1\hidden=false
+            1\apps\1\id=863402217
+            1\apps\2\hidden=true
+            1\apps\2\id=2147483506
+            1\apps\size=2
             size=1
             """.trimIndent(),
         )
         val config = assertNotNull(MoonlightQtConfig.read(file))
         assertEquals(expected = "Gaming PC", actual = config.hostName)
         assertEquals(expected = server.address.port, actual = config.httpsPort)
+        assertEquals(expected = setOf(2147483506), actual = config.hiddenAppIds)
         assertEquals(expected = "Gaming PC", actual = config.host().serverInfo().hostname)
     }
 
@@ -149,8 +188,9 @@ class GameStreamHostTest {
                 }
             }
             createContext("/") { exchange ->
+                lastQuery = exchange.requestURI.query.orEmpty()
                 val body = responses[exchange.requestURI.path]
-                    ?.takeIf { exchange.requestURI.query == "uniqueid=0123456789ABCDEF" }
+                    ?.takeIf { lastQuery.substringBefore('&') == "uniqueid=0123456789ABCDEF" }
                     .orEmpty()
                     .toByteArray()
                 exchange.sendResponseHeaders(if (body.isEmpty()) 404 else 200, body.size.toLong())

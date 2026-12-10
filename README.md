@@ -1,7 +1,7 @@
 # gamestream-kotlin
 
-Talk to a Sunshine or GameStream host from Kotlin, as an already-paired client: read its state, see which app it is
-running, and quit that app, the way Moonlight's Quit session does.
+Talk to a Sunshine or GameStream host from Kotlin, as an already-paired client: read its state, list its apps and
+their box art, see which app it is running, and quit that app, the way Moonlight's Quit session does.
 
 Requests go over the host's HTTPS port, presenting the client certificate from pairing and trusting only the host
 certificate pinned then. Only that connection reports the running app; the host's plain HTTP port always says none
@@ -19,11 +19,11 @@ On Maven Central:
 
 | Module | Coordinates |
 |---|---|
-| `gamestream` | `io.github.carterhudson:gamestream:0.1.0` |
+| `gamestream` | `io.github.carterhudson:gamestream:0.2.0` |
 
 ```kotlin
 dependencies {
-    implementation("io.github.carterhudson:gamestream:0.1.0")
+    implementation("io.github.carterhudson:gamestream:0.2.0")
 }
 ```
 
@@ -39,6 +39,9 @@ val host = GameStreamHost(
     clientKeyPem = clientKey, // unencrypted PKCS#8
     serverCertificatePem = pinnedHostCertificate,
 )
+
+val apps = host.apps() // id, name, HDR support, in the host's order
+val art = host.boxArt(apps.first().id) // the image file the host stores, PNG from Sunshine
 
 val info = host.serverInfo()
 if (info.currentGameId != null) {
@@ -59,6 +62,8 @@ for the Flatpak.
 ```kotlin
 val host = MoonlightQtConfig.read(Path("/path/to/Moonlight.conf"))?.host()
 ```
+
+The config also carries `hiddenAppIds`, the apps the viewer hid in Moonlight.
 
 Moonlight rewrites that file as it exits, so only read it, never write it, while Moonlight may be running.
 

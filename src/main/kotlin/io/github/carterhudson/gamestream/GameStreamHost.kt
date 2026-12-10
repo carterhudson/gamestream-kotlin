@@ -70,18 +70,64 @@ public class GameStreamHost(
         )
     }
 
+    /** The apps the host offers, in the host's order. */
+    public suspend fun apps(): List<App> {
+        val apps = request(
+            path = "applist",
+            readTimeoutMs = READ_TIMEOUT_MS,
+        ).getElementsByTagName("App")
+        return (0 until apps.length).mapNotNull { index ->
+            val app = apps.item(index) as Element
+            App(
+                id = app.text("ID")?.toIntOrNull() ?: return@mapNotNull null,
+                name = app.text("AppTitle").orEmpty(),
+                hdrSupported = app.text("IsHdrSupported") == "1",
+            )
+        }
+    }
+
+    /** The box art for app [appId], as the image file the host stores (PNG from Sunshine). */
+    public suspend fun boxArt(appId: Int): ByteArray = fetch(
+        path = "appasset",
+        query = "&appid=$appId&AssetType=2&AssetIdx=0",
+        readTimeoutMs = READ_TIMEOUT_MS,
+    ) { it }
+
     /** Closes the running app on the host, as Moonlight's Quit session does. True when the host confirms it. */
     public suspend fun quit(): Boolean = request(
         path = "cancel",
         readTimeoutMs = QUIT_TIMEOUT_MS,
     ).text("cancel") == "1"
 
+    /** An XML request: the root element, after checking the status the host put in it. */
     private suspend fun request(
         path: String,
         readTimeoutMs: Int,
-    ): Element = runInterruptible(ioDispatcher) {
+    ): Element = fetch(
+        path = path,
+        query = "",
+        readTimeoutMs = readTimeoutMs,
+    ) { bytes ->
+        val root = parseXml(bytes)
+        val status = root.getAttribute("status_code").toIntOrNull() ?: 200
+        if (status != 200) {
+            throw GameStreamException(
+                statusCode = status,
+                message = root.getAttribute("status_message").ifEmpty { "Host answered $status" },
+            )
+        }
+        root
+    }
+
+    /** Gets [path] with [query] appended after the client's id, and hands the body to [read]. */
+    private suspend fun <T> fetch(
+        path: String,
+        query: String,
+        readTimeoutMs: Int,
+        read: (ByteArray) -> T,
+    ): T = runInterruptible(ioDispatcher) {
         val id = URLEncoder.encode(uniqueId, Charsets.UTF_8)
-        val connection = URI("https://${hostPart()}:$httpsPort/$path?uniqueid=$id").toURL()
+        val connection = URI("https://${hostPart()}:$httpsPort/$path?uniqueid=$id$query").toURL()
             .openConnection() as HttpsURLConnection
         connection.sslSocketFactory = sslContext.socketFactory
         // The host's certificate is pinned in the trust manager. It is self-signed and names no host, so the usual
@@ -90,15 +136,7 @@ public class GameStreamHost(
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = readTimeoutMs
         try {
-            val root = connection.inputStream.use { parseXml(it.readBytes()) }
-            val status = root.getAttribute("status_code").toIntOrNull() ?: 200
-            if (status != 200) {
-                throw GameStreamException(
-                    statusCode = status,
-                    message = root.getAttribute("status_message").ifEmpty { "Host answered $status" },
-                )
-            }
-            root
+            read(connection.inputStream.use { it.readBytes() })
         } finally {
             connection.disconnect()
         }
