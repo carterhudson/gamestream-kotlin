@@ -135,11 +135,14 @@ public class GameStreamHost(
         connection.setHostnameVerifier { _, _ -> true }
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = readTimeoutMs
-        try {
-            read(connection.inputStream.use { it.readBytes() })
+        // Disconnect without closing the stream first: closing it would hand the socket to the JDK's keep-alive
+        // pool, and the host leaves a kept-alive socket stale, so the next request on it waits out the read timeout.
+        val bytes = try {
+            connection.inputStream.readBytes()
         } finally {
             connection.disconnect()
         }
+        read(bytes)
     }
 
     /** IPv6 addresses need brackets in a URL. */
