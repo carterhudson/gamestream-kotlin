@@ -55,7 +55,7 @@ class GameStreamHostTest {
     fun stop() = server.stop(0)
 
     @Test
-    fun serverInfoReportsTheRunningApp() = runTest {
+    fun `server info reports the running app`() = runTest {
         assertEquals(
             expected = ServerInfo(
                 hostname = "Gaming PC",
@@ -69,7 +69,7 @@ class GameStreamHostTest {
     }
 
     @Test
-    fun noRunningAppIsNull() = runTest {
+    fun `no running app is null`() = runTest {
         responses["/serverinfo"] =
             """<root status_code="200"><state>SUNSHINE_SERVER_FREE</state><currentgame>0</currentgame></root>"""
         val info = host().serverInfo()
@@ -78,12 +78,12 @@ class GameStreamHostTest {
     }
 
     @Test
-    fun quitIsConfirmed() = runTest {
+    fun `quit is confirmed`() = runTest {
         assertTrue(host().quit())
     }
 
     @Test
-    fun appsAreListedInTheHostsOrder() = runTest {
+    fun `apps are listed in the host's order`() = runTest {
         assertEquals(
             expected = listOf(
                 App(id = 863402217, name = "Baldur's Gate 3", hdrSupported = true),
@@ -94,19 +94,19 @@ class GameStreamHostTest {
     }
 
     @Test
-    fun boxArtIsTheHostsImage() = runTest {
+    fun `box art is the host's image`() = runTest {
         assertEquals(expected = "PNG bytes", actual = host().boxArt(863402217).decodeToString())
         assertEquals(expected = "appid=863402217&AssetType=2&AssetIdx=0", actual = lastQuery.substringAfter('&'))
     }
 
     @Test
-    fun missingBoxArtThrows() = runTest {
+    fun `missing box art throws`() = runTest {
         responses.remove("/appasset")
         assertFailsWith<IOException> { host().boxArt(1) }
     }
 
     @Test
-    fun anErrorStatusThrows() = runTest {
+    fun `an error status throws`() = runTest {
         responses["/serverinfo"] = """<root status_code="401" status_message="The client is not authorized"/>"""
         val error = assertFailsWith<GameStreamException> { host().serverInfo() }
         assertEquals(expected = 401, actual = error.statusCode)
@@ -114,12 +114,12 @@ class GameStreamHostTest {
     }
 
     @Test
-    fun anotherServerCertificateIsRejected() = runTest {
+    fun `another server certificate is rejected`() = runTest {
         assertFailsWith<IOException> { host(pinned = resource("other.pem")).serverInfo() }
     }
 
     @Test
-    fun moonlightQtConfigYieldsAWorkingHost() = runTest {
+    fun `Moonlight Qt config yields a working host`() = runTest {
         val file = Files.createTempFile("Moonlight", ".conf")
         fun qt(pem: String) = "\"@ByteArray(${pem.replace("\n", "\\n")})\""
         file.writeText(
